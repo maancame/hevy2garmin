@@ -31,20 +31,24 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
   }
 
+  const direct = new URL(request.url).searchParams.get("direct") === "1";
+
   // Deployed path: hand off to the Action so the long browser-auth sync runs off
-  // the request.
+  // the request (unless ?direct=1 forces the inline engine).
   // Settings row first, GITHUB_PAT fallback (#458). The DB handle may be unavailable here; env still works.
-  let sqlForPat: ReturnType<typeof getDb> | null = null;
-  try { sqlForPat = getDb(); } catch { sqlForPat = null; }
-  const pat = await getGithubPat(sqlForPat);
-  const repo = getGithubRepo();
-  if (pat && repo) {
-    try {
-      const ok = await triggerViaActions(pat, repo);
-      return NextResponse.json({ ok, mode: "dispatch", triggered: ok }, { status: ok ? 200 : 502 });
-    } catch (err) {
-      const error = err instanceof Error ? err.message : String(err);
-      return NextResponse.json({ ok: false, error }, { status: 502 });
+  if (!direct) {
+    let sqlForPat: ReturnType<typeof getDb> | null = null;
+    try { sqlForPat = getDb(); } catch { sqlForPat = null; }
+    const pat = await getGithubPat(sqlForPat);
+    const repo = getGithubRepo();
+    if (pat && repo) {
+      try {
+        const ok = await triggerViaActions(pat, repo);
+        return NextResponse.json({ ok, mode: "dispatch", triggered: ok }, { status: ok ? 200 : 502 });
+      } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        return NextResponse.json({ ok: false, error }, { status: 502 });
+      }
     }
   }
 
