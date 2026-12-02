@@ -31,7 +31,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
   }
 
-  const direct = new URL(request.url).searchParams.get("direct") === "1";
+  const url = new URL(request.url);
+  const direct = url.searchParams.get("direct") === "1";
+  const trigger = url.searchParams.get("source")?.trim() || (direct ? "oracle-cloud" : "cron");
 
   // Deployed path: hand off to the Action so the long browser-auth sync runs off
   // the request (unless ?direct=1 forces the inline engine).
@@ -103,6 +105,6 @@ export async function GET(request: Request) {
     (r) => status(r) === "deferred" || status(r) === "skipped" || status(r) === "processing",
   ).length;
   const failed = runs.filter((r) => status(r) === "error" || status(r) === "failed").length;
-  await recordSyncRun(postgresSyncStore(sql), { synced, skipped: deferred, failed }, "cron");
+  await recordSyncRun(postgresSyncStore(sql), { synced, skipped: deferred, failed }, trigger);
   return NextResponse.json({ ok: true, mode: "inline", ran: runs.length, synced });
 }
