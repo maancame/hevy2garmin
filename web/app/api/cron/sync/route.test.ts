@@ -69,4 +69,16 @@ describe("GET /api/cron/sync", () => {
     // watch's own activity to Garmin.
     expect(syncOneWorkout).toHaveBeenCalledWith(expect.anything(), { dryRun: false, respectGrace: true });
   });
+
+  it("stops inline loop on deferred so it does not repeat CAP times", async () => {
+    process.env.CRON_SECRET = "s3cret";
+    syncOneWorkout.mockResolvedValue({ status: "deferred" });
+    const res = await GET(req({ authorization: "Bearer s3cret" }));
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect(json.mode).toBe("inline");
+    expect(json.ran).toBe(1);
+    expect(json.synced).toBe(0);
+    expect(syncOneWorkout).toHaveBeenCalledTimes(1);
+  });
 });

@@ -80,10 +80,9 @@ export async function GET(request: Request) {
       const r = await syncOneWorkout(sql, { dryRun: false, respectGrace: true });
       if (r.status === "none") break;
       runs.push(r);
-      // Only a hard error stops the run. One refused or unresolved workout must
-      // not cancel the rest of the backlog, which is how the Python loop
-      // behaves at `sync.py:822-833`.
-      if (r.status === "error") break;
+      // Stop on hard errors or deferred (grace-period) workouts: a deferred
+      // workout is not marked synced, so continuing would re-pick it until CAP.
+      if (r.status === "error" || (r.status as string) === "deferred") break;
     }
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
