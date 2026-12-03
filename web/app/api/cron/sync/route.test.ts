@@ -67,7 +67,7 @@ describe("GET /api/cron/sync", () => {
     expect(json.synced).toBe(1);
     // Unattended, so it waits out the grace period rather than beating the
     // watch's own activity to Garmin.
-    expect(syncOneWorkout).toHaveBeenCalledWith(expect.anything(), { dryRun: false, respectGrace: true, graceMinutes: 15 });
+    expect(syncOneWorkout).toHaveBeenCalledWith(expect.anything(), { dryRun: false, respectGrace: true, graceMinutes: 30 });
   });
 
   it("stops inline loop on deferred so it does not repeat CAP times", async () => {

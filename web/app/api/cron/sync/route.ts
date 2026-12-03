@@ -77,7 +77,7 @@ export async function GET(request: Request) {
       // respectGrace: nobody is watching this run, so a workout that just
       // finished can wait for the watch to upload its own activity rather than
       // becoming a second copy of the same session.
-      const r = await syncOneWorkout(sql, { dryRun: false, respectGrace: true, graceMinutes: 15 });
+      const r = await syncOneWorkout(sql, { dryRun: false, respectGrace: true, graceMinutes: 30 });
       if (r.status === "none") break;
       runs.push(r);
       // Stop on hard errors or deferred (grace-period) workouts: a deferred
