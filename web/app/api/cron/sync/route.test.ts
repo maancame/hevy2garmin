@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const syncOneWorkout = vi.fn();
+const recordSyncRun = vi.fn();
 vi.mock("@/lib/sync-one", () => ({ syncOneWorkout: (...a: unknown[]) => syncOneWorkout(...a) }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
 // The cron run now takes the sync lock, so a scheduled tick and a user
@@ -10,6 +11,7 @@ vi.mock("@/lib/sync-lock-store", () => ({ postgresLockBackend: () => ({}) }));
 vi.mock("hevy2garmin", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   acquireSyncLock: async () => ({ key: "sync", token: "t", release: async () => {} }),
+  recordSyncRun: (...a: unknown[]) => recordSyncRun(...a),
 }));
 
 import { GET } from "./route";
@@ -68,6 +70,7 @@ describe("GET /api/cron/sync", () => {
     // Unattended, so it waits out the grace period rather than beating the
     // watch's own activity to Garmin.
     expect(syncOneWorkout).toHaveBeenCalledWith(expect.anything(), { dryRun: false, respectGrace: true, graceMinutes: 30 });
+    expect(recordSyncRun).toHaveBeenCalledWith(expect.anything(), { synced: 1, skipped: 1, failed: 0 }, "cron");
   });
 
   it("stops inline loop on deferred so it does not repeat CAP times", async () => {
@@ -80,5 +83,21 @@ describe("GET /api/cron/sync", () => {
     expect(json.ran).toBe(1);
     expect(json.synced).toBe(0);
     expect(syncOneWorkout).toHaveBeenCalledTimes(1);
+    expect(recordSyncRun).toHaveBeenCalledWith(expect.anything(), { synced: 0, skipped: 1, failed: 0 }, "cron");
+  });
+
+  it("skips recordSyncRun when synced, skipped, and failed are all zero", async () => {
+    process.env.CRON_SECRET = "s3cret";
+    syncOneWorkout.mockResolvedValue({ status: "none" });
+    const res = await GET(new Request("http://h/api/cron/sync?direct=1", {
+      method: "GET",
+      headers: { authorization: "Bearer s3cret" },
+    }));
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect(json.mode).toBe("inline");
+    expect(json.ran).toBe(0);
+    expect(json.synced).toBe(0);
+    expect(recordSyncRun).not.toHaveBeenCalled();
   });
 });

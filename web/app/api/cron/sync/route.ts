@@ -104,6 +104,8 @@ export async function GET(request: Request) {
     (r) => status(r) === "deferred" || status(r) === "skipped" || status(r) === "processing",
   ).length;
   const failed = runs.filter((r) => status(r) === "error" || status(r) === "failed").length;
-  await recordSyncRun(postgresSyncStore(sql), { synced, skipped: deferred, failed }, trigger);
+  if (synced > 0 || deferred > 0 || failed > 0) {
+    await recordSyncRun(postgresSyncStore(sql), { synced, skipped: deferred, failed }, trigger);
+  }
   return NextResponse.json({ ok: true, mode: "inline", ran: runs.length, synced });
 }
